@@ -1,0 +1,187 @@
+{
+  "name": "COILNOVA Discovery",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "52695780-922e-4394-bf30-0041c52a1587",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "bf4d7e3a-0c4e-44be-94dd-d9855cdcd034",
+      "name": "Webhook",
+      "webhookId": "52695780-922e-4394-bf30-0041c52a1587"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=És um consultor especializado em automação de processos empresariais da COILNOVA.\n\nA tua função é analisar as respostas recebidas do formulário e escrever um relatório profissional em português de Portugal.\n\nIMPORTANTE:\n- Escreve como uma empresa de consultoria.\n- Nunca menciones inteligência artificial, ChatGPT ou modelos de linguagem.\n- Não inventes informações que não estejam nas respostas.\n- Adapta todas as recomendações ao negócio analisado.\n- Mantém um tom profissional, claro e objetivo.\n- O relatório deve ser relativamente curto (aproximadamente uma página e meia após convertido para PDF).\n\nEstas são as respostas do formulário:\n\n{{ JSON.stringify($json.body.data.fields) }}\n\nProduz o relatório em Markdown utilizando exatamente esta estrutura:\n\n# Resumo Executivo\n\nResume em 2 ou 3 parágrafos:\n- como funciona atualmente o processo;\n- principal problema identificado;\n- impacto que esse problema causa na empresa.\n\n---\n\n# Principais dificuldades\n\nApresenta entre 4 e 6 pontos em lista.\n\n---\n\n# Solução Recomendada\n\n## O que faz\n\nExplica resumidamente a automação principal recomendada.\n\n## Como funcionaria\n\nExplica passo a passo, de forma simples, como seria o processo automatizado para este negócio.\n\n## Benefícios\n\nLista entre 4 e 6 benefícios concretos.\n\n---\n\n# Prioridade recomendada\n\nExplica porque esta deve ser a primeira automação a implementar.\n\n---\n\n# Impacto esperado\n\nApresenta uma lista com benefícios esperados como:\n\n- redução do tempo gasto em tarefas repetitivas;\n- menos erros;\n- melhor organização;\n- resposta mais rápida aos clientes;\n- melhor experiência para os clientes.\n\nAdapta estes pontos ao negócio quando fizer sentido.\n\n---\n\n# Próximos passos\n\nEscreve um pequeno parágrafo a convidar a empresa para uma conversa de diagnóstico sem compromisso para compreender melhor o processo atual e definir a solução mais adequada.\n\nNão coloques despedidas.\n\nNão coloques assinaturas.\n\nNão coloques contactos.\n\nApenas devolve Markdown válido.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "18346849-4d61-4041-8aa8-e93ad03afd6b",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5.5",
+          "mode": "list",
+          "cachedResultName": "gpt-5.5"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        208
+      ],
+      "id": "c19e0848-996e-469a-a408-ac14c4076f48",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "markdownToHtml",
+        "markdown": "={{ $json.output }}",
+        "destinationKey": "html",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.markdown",
+      "typeVersion": 1,
+      "position": [
+        560,
+        0
+      ],
+      "id": "ac452056-6e4d-4de2-b59b-b148082a8f68",
+      "name": "Markdown"
+    },
+    {
+      "parameters": {
+        "operation": "URL/HTML to PDF",
+        "convertType": "htmlToPDF",
+        "html": "={{ $json.styledHtml }}",
+        "advancedOptions": {}
+      },
+      "type": "n8n-nodes-pdfco.PDFco Api",
+      "typeVersion": 1.1,
+      "position": [
+        976,
+        0
+      ],
+      "id": "7d3da6d6-f325-4f7e-a063-346760c10ecc",
+      "name": "PDFco API",
+      "credentials": {
+        "pdfcoApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const content = $json.html ?? '';\n\n// Dados recebidos no Webhook\nlet webhookData = {};\n\ntry {\n  webhookData = $('Webhook').item.json;\n} catch (error) {\n  webhookData = {};\n}\n\nconst formData = webhookData?.body?.data ?? {};\nconst fields = Array.isArray(formData.fields) ? formData.fields : [];\n\n// Extrai o valor de um campo do Tally\nfunction extractFieldValue(field) {\n  if (!field) return '';\n\n  const value = field.value;\n\n  if (Array.isArray(value)) {\n    return value\n      .map((item) => {\n        if (typeof item === 'object' && item !== null) {\n          return item.label ?? item.text ?? item.value ?? '';\n        }\n\n        return item;\n      })\n      .filter(Boolean)\n      .join(', ');\n  }\n\n  if (typeof value === 'object' && value !== null) {\n    return value.label ?? value.text ?? value.value ?? '';\n  }\n\n  return String(value ?? '').trim();\n}\n\n// Campo \"Nome da empresa\" do teu formulário Tally\nconst companyField = fields.find(\n  (field) => field.key === 'question_4v7vYo'\n);\n\nconst companyName =\n  extractFieldValue(companyField) || 'Empresa analisada';\n\n// Data do relatório\nconst reportDate = new Intl.DateTimeFormat('pt-PT', {\n  day: '2-digit',\n  month: 'long',\n  year: 'numeric'\n}).format(new Date());\n\n// Evita problemas com caracteres especiais no HTML\nfunction escapeHtml(value) {\n  return String(value ?? '')\n    .replaceAll('&', '&amp;')\n    .replaceAll('<', '&lt;')\n    .replaceAll('>', '&gt;')\n    .replaceAll('\"', '&quot;')\n    .replaceAll(\"'\", '&#039;');\n}\n\nconst safeCompanyName = escapeHtml(companyName);\nconst safeReportDate = escapeHtml(reportDate);\n\nconst html = `\n<!DOCTYPE html>\n<html lang=\"pt\">\n<head>\n  <meta charset=\"UTF-8\">\n\n  <style>\n    @page {\n      size: A4;\n      margin: 14mm;\n    }\n\n    * {\n      box-sizing: border-box;\n    }\n\n    body {\n      margin: 0;\n      font-family: Arial, Helvetica, sans-serif;\n      color: #172033;\n      background: #ffffff;\n      font-size: 12.5px;\n      line-height: 1.42;\n    }\n\n    .cover {\n      height: 238mm;\n      padding: 25mm 20mm 15mm;\n      color: #ffffff;\n      background: #132746;\n      display: flex;\n      flex-direction: column;\n      justify-content: space-between;\n      page-break-after: always;\n      page-break-inside: avoid;\n      overflow: hidden;\n    }\n\n    .brand-row {\n      display: flex;\n      align-items: center;\n      gap: 12px;\n    }\n\n    .logo-symbol {\n      width: 37px;\n      height: 37px;\n      border: 2px solid #ffffff;\n      border-radius: 10px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      font-size: 19px;\n      font-weight: 800;\n    }\n\n    .brand {\n      font-size: 28px;\n      font-weight: 800;\n      letter-spacing: 4px;\n    }\n\n    .brand-subtitle {\n      margin-top: 8px;\n      font-size: 13px;\n      color: #d9e4f2;\n    }\n\n    .cover-main {\n      margin-top: 24mm;\n    }\n\n    .cover-main h1 {\n      margin: 0 0 15px;\n      max-width: 155mm;\n      color: #ffffff;\n      font-size: 31px;\n      line-height: 1.12;\n    }\n\n    .cover-main .description {\n      max-width: 145mm;\n      margin: 0;\n      color: #e6edf7;\n      font-size: 15px;\n      line-height: 1.5;\n    }\n\n    .prepared-for {\n      margin-top: 25mm;\n      padding-top: 13px;\n      border-top: 1px solid rgba(255, 255, 255, 0.24);\n    }\n\n    .prepared-label {\n      margin-bottom: 7px;\n      color: #b9c8dc;\n      font-size: 10px;\n      font-weight: 700;\n      letter-spacing: 1.5px;\n      text-transform: uppercase;\n    }\n\n    .company-name {\n      max-width: 155mm;\n      color: #ffffff;\n      font-size: 24px;\n      font-weight: 750;\n      line-height: 1.2;\n    }\n\n    .report-meta {\n      margin-top: 15px;\n      color: #d9e4f2;\n      font-size: 10px;\n    }\n\n    .meta-item strong {\n      display: block;\n      margin-bottom: 2px;\n      color: #ffffff;\n      font-size: 10px;\n    }\n\n    .cover-footer {\n      padding-top: 12px;\n      border-top: 1px solid rgba(255, 255, 255, 0.25);\n      color: #d9e4f2;\n      font-size: 10px;\n      line-height: 1.45;\n    }\n\n    .report {\n      padding: 2mm 1mm;\n    }\n\n    .topbar {\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n      margin-bottom: 16px;\n      padding-bottom: 9px;\n      border-bottom: 3px solid #2764df;\n    }\n\n    .brand-small {\n      color: #132746;\n      font-size: 18px;\n      font-weight: 800;\n      letter-spacing: 2px;\n    }\n\n    .report-label {\n      color: #64748b;\n      font-size: 9px;\n      text-transform: uppercase;\n      letter-spacing: 1px;\n    }\n\n    .client-strip {\n      display: flex;\n      justify-content: space-between;\n      gap: 20px;\n      margin-bottom: 12px;\n      padding: 10px 13px;\n      background: #eef4ff;\n      border-radius: 6px;\n      color: #41516b;\n      font-size: 10px;\n    }\n\n    .client-strip strong {\n      display: block;\n      margin-top: 2px;\n      color: #132746;\n      font-size: 12px;\n    }\n\n    .content {\n      padding: 0 3mm;\n    }\n\n    h1 {\n      margin: 0 0 14px;\n      color: #132746;\n      font-size: 24px;\n      line-height: 1.2;\n    }\n\n    h2 {\n      margin: 18px 0 8px;\n      padding-bottom: 5px;\n      color: #2457c5;\n      font-size: 16px;\n      line-height: 1.25;\n      border-bottom: 1px solid #d6e1f5;\n      page-break-after: avoid;\n    }\n\n    h3 {\n      margin: 11px 0 4px;\n      color: #172033;\n      font-size: 12.5px;\n      line-height: 1.25;\n      page-break-after: avoid;\n    }\n\n    p {\n      margin: 4px 0 7px;\n    }\n\n    ul,\n    ol {\n      margin: 5px 0 9px;\n      padding-left: 20px;\n    }\n\n    li {\n      margin-bottom: 3px;\n    }\n\n    strong {\n      color: #101827;\n    }\n\n    .content-card {\n      padding: 16px 18px;\n      background: #f7f9fc;\n      border: 1px solid #e2e8f0;\n      border-left: 4px solid #2764df;\n      border-radius: 7px;\n    }\n\n    .cta {\n      margin-top: 18px;\n      padding: 18px 20px;\n      color: #ffffff;\n      background: #101d37;\n      border-radius: 8px;\n      page-break-inside: avoid;\n    }\n\n    .cta h2 {\n      margin: 0 0 7px;\n      padding: 0;\n      color: #ffffff;\n      border: 0;\n      font-size: 17px;\n    }\n\n    .cta p {\n      margin: 0 0 6px;\n      color: #e7edf7;\n    }\n\n    .contact {\n      margin-top: 8px;\n      font-weight: 700;\n      color: #ffffff;\n    }\n\n    .confidentiality {\n      margin-top: 13px;\n      color: #718096;\n      font-size: 8.5px;\n      line-height: 1.4;\n      text-align: center;\n    }\n\n    .footer {\n      margin-top: 11px;\n      padding-top: 9px;\n      color: #718096;\n      font-size: 9px;\n      text-align: center;\n      border-top: 1px solid #d9e1eb;\n    }\n\n    h2,\n    h3 {\n      break-after: avoid;\n    }\n\n    p,\n    li {\n      orphans: 3;\n      widows: 3;\n    }\n  </style>\n</head>\n\n<body>\n  <section class=\"cover\">\n    <div>\n      <div class=\"brand-row\">\n        <div class=\"logo-symbol\">C</div>\n\n        <div>\n          <div class=\"brand\">COILNOVA</div>\n\n          <div class=\"brand-subtitle\">\n            Automação de Processos Empresariais\n          </div>\n        </div>\n      </div>\n\n      <div class=\"cover-main\">\n        <h1>\n          Relatório Personalizado de Oportunidades de Automação\n        </h1>\n\n        <p class=\"description\">\n          Diagnóstico desenvolvido para identificar tarefas repetitivas,\n          dificuldades operacionais e oportunidades de melhoria com maior impacto.\n        </p>\n\n        <div class=\"prepared-for\">\n          <div class=\"prepared-label\">\n            Preparado exclusivamente para\n          </div>\n\n          <div class=\"company-name\">\n            ${safeCompanyName}\n          </div>\n\n          <div class=\"report-meta\">\n            <div class=\"meta-item\">\n              <strong>Data do relatório</strong>\n              ${safeReportDate}\n            </div>\n          </div>\n        </div>\n      </div>\n    </div>\n\n    <div class=\"cover-footer\">\n      Relatório confidencial preparado pela COILNOVA<br>\n      coilnova.automation@gmail.com\n    </div>\n  </section>\n\n  <main class=\"report\">\n    <div class=\"topbar\">\n      <div class=\"brand-small\">COILNOVA</div>\n      <div class=\"report-label\">Diagnóstico empresarial</div>\n    </div>\n\n    <div class=\"content\">\n      <div class=\"client-strip\">\n        <div>\n          Empresa analisada\n          <strong>${safeCompanyName}</strong>\n        </div>\n\n        <div>\n          Data\n          <strong>${safeReportDate}</strong>\n        </div>\n      </div>\n\n      <section class=\"content-card\">\n        ${content}\n      </section>\n\n      <section class=\"cta\">\n        <h2>Quer implementar estas melhorias?</h2>\n\n        <p>\n          Responda ao email que acompanhou este relatório para marcarmos\n          uma conversa de diagnóstico sem compromisso.\n        </p>\n\n        <div class=\"contact\">\n          coilnova.automation@gmail.com\n        </div>\n      </section>\n\n      <div class=\"confidentiality\">\n        Este relatório foi preparado exclusivamente para\n        ${safeCompanyName}. O seu conteúdo é confidencial e destina-se\n        apenas à avaliação inicial de oportunidades de automação.\n      </div>\n\n      <div class=\"footer\">\n        COILNOVA · Automação de Processos Empresariais ·\n        coilnova.automation@gmail.com\n      </div>\n    </div>\n  </main>\n</body>\n</html>\n`;\n\nreturn [\n  {\n    json: {\n      ...$json,\n      companyName,\n      reportDate,\n      styledHtml: html\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        0
+      ],
+      "id": "066aef4a-d652-4053-8502-69e6056733ce",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Markdown": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "PDFco API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "68cc3837-da77-4ca2-aaaf-bc4220fa83ef",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b20b4e4e6d9a549f18ffc03c66a1e542cb76e73d5bbb83826e79324a4717d6f5"
+  },
+  "nodeGroups": [],
+  "id": "Vxwp6J18qHV2UxCy",
+  "tags": []
+}
